@@ -52,7 +52,9 @@ class Invalidate extends AbstractCommand
         $urls = $invalidations
             ->pluck('asset_id')
             ->map(function ($assetId) {
-                return '/iiif/2/' . Asset::getHashedId($assetId) . '/*';
+                $url = config('source.iiif_url') . '/' . Asset::getHashedId($assetId);
+
+                return preg_replace('#^https://#', '', $url);
             })
             ->all();
 
@@ -101,20 +103,9 @@ class Invalidate extends AbstractCommand
 
     private function createInvalidationRequest($paths = [])
     {
-        $this->cloudFrontClient->createInvalidation([
-            'DistributionId' => config('cloudfront.distribution'),
-            'InvalidationBatch' => [
-                'Paths' => [
-                    'Quantity' => count($paths),
-                    'Items' => $paths,
-                ],
-                'CallerReference' => time(),
-            ],
-        ]);
-
         try {
             $postData = [
-                'files' => $paths,
+                'prefixes' => $paths,
             ];
             $postString = Utils::jsonEncode($postData);
 
